@@ -1,0 +1,277 @@
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  height: 100%;
+  font-family: 'Noto Serif', 'Times New Roman', serif;
+}
+
+body {
+  min-height: 100vh;
+  min-height: 100dvh;
+  position: relative;
+  overflow-x: hidden;
+  -webkit-text-size-adjust: 100%;
+  background-color: #2e7d32;
+  /* Chặn chọn text / kéo ảnh ngoài ô input */
+  -webkit-user-select: none;
+  -moz-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* Ô input vẫn cho phép chọn & nhập */
+.txt-input {
+  -webkit-user-select: text;
+  -moz-user-select: text;
+  user-select: text;
+}
+
+/* Nền ảnh sonthuy.jpeg phủ full, cố định không cuộn */
+body::before {
+  content: "";
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  background-image: url('sonthuy.jpeg');
+  background-size: cover;
+  background-position: center center;
+  background-repeat: no-repeat;
+  z-index: -3;
+  pointer-events: none;
+}
+
+/* Lớp phủ xanh mờ nhẹ để chữ dễ đọc */
+body::after {
+  content: "";
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  background: rgba(46, 125, 50, 0.18);
+  z-index: -2;
+  pointer-events: none;
+}
+
+/* Lớp lá rơi: nằm trên nền (z=-1), dưới giao diện (.wrap z=1) */
+.leaf-layer {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  z-index: -1;
+  pointer-events: none;
+}
+
+.wrap {
+  position: relative;
+  z-index: 1;
+  max-width: 720px;
+  margin: 0 auto;
+  padding: clamp(16px, 4vw, 32px) clamp(12px, 4vw, 24px) 40px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(14px, 3vw, 22px);
+}
+
+/* Tiêu đề 3D neon chữ đen viền trắng */
+.title {
+  text-align: center;
+  font-size: clamp(1.05rem, 4.6vw, 1.9rem);
+  font-weight: 700;
+  color: #111;
+  letter-spacing: 0.5px;
+  line-height: 1.3;
+  -webkit-text-stroke: 1.4px #ffffff;
+  text-shadow:
+    0 0 4px #ffffff,
+    0 0 8px #ffffff,
+    0 0 14px rgba(255,255,255,0.9),
+    0 2px 0 #ffffff,
+    0 3px 6px rgba(0,0,0,0.35);
+}
+
+/* Input — dùng Noto Serif (tốt cho PC/Android/iOS) */
+.inputs {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.txt-input {
+  width: 100%;
+  padding: 13px 16px;
+  font-size: clamp(0.95rem, 3.6vw, 1.1rem);
+  font-family: 'Noto Serif', serif;
+  color: #111;
+  background: rgba(255,255,255,0.94);
+  border: 2px solid #1b5e20;
+  border-radius: 12px;
+  outline: none;
+  text-align: center;
+  transition: border-color .2s, box-shadow .2s;
+  -webkit-appearance: none;
+}
+.txt-input::placeholder { color: #6b8f6e; font-style: italic; }
+.txt-input:focus {
+  border-color: #0d47a1;
+  box-shadow: 0 0 0 3px rgba(13,71,161,0.25);
+}
+
+/* Radio */
+.radios {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  gap: clamp(20px, 8vw, 60px);
+  flex-wrap: wrap;
+}
+.radio-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  user-select: none;
+  padding: 6px 4px;
+}
+.radio-item input { position: absolute; opacity: 0; pointer-events: none; }
+.circle {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: 2px solid #1b5e20;
+  position: relative;
+  flex: 0 0 auto;
+  transition: border-color .2s;
+}
+.circle::after {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  border-radius: 50%;
+  background: #1565c0;
+  transform: scale(0);
+  transition: transform .18s ease;
+}
+.radio-item input:checked + .circle::after { transform: scale(1); }
+.radio-item input:checked + .circle { border-color: #1565c0; }
+.radio-label {
+  color: #111;
+  font-weight: 600;
+  font-size: clamp(0.95rem, 3.4vw, 1.1rem);
+  -webkit-text-stroke: 0.4px #ffffff;
+  text-shadow: 0 0 4px #fff, 0 0 8px rgba(255,255,255,0.8);
+}
+
+/* Khung xem trước nền trắng */
+.preview-zone {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+}
+.preview {
+  width: 100%;
+  background: #ffffff;
+  border-radius: 10px;
+  box-shadow: 0 6px 20px rgba(0,0,0,0.25);
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 40px;
+  overflow: hidden;
+  min-height: 380px;
+}
+
+/* Chế độ ngang: 2 dòng xếp dọc, cách 40px */
+.preview.dir-ngang {
+  flex-direction: column;
+  gap: 40px;
+  min-height: 380px;
+}
+
+/* Chế độ dọc: 2 cột cạnh nhau, cách đúng 50px */
+.preview.dir-doc {
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 50px;
+  min-height: 420px;
+}
+
+/* ============================================================
+   CHỮ HIỂN THỊ — dùng font DienThe (nạp động từ hourse.dll)
+   Trình duyệt tự shaping đúng chuẩn như Photoshop
+   ============================================================ */
+.text-line {
+  color: #000;
+  font-family: 'DienThe', 'Noto Serif', serif;
+  font-weight: normal;
+  line-height: 1.15;
+  text-align: center;
+  white-space: nowrap;
+  transform-origin: center center;
+  max-width: 100%;
+  will-change: transform;
+}
+
+/* Nếu sau này có SVG (legacy) vẫn hiển thị đúng */
+.text-line svg {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+/* Nút xuất */
+.btn-export {
+  width: 100%;
+  max-width: 320px;
+  padding: 14px 20px;
+  font-family: 'Noto Serif', serif;
+  font-size: clamp(1rem, 3.8vw, 1.15rem);
+  font-weight: 700;
+  color: #fff;
+  background: linear-gradient(180deg, #1e88e5, #1565c0);
+  border: none;
+  border-radius: 14px;
+  cursor: pointer;
+  box-shadow: 0 5px 14px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.35);
+  transition: transform .12s, box-shadow .12s, filter .12s;
+  -webkit-tap-highlight-color: transparent;
+}
+.btn-export:active {
+  transform: translateY(2px);
+  box-shadow: 0 2px 8px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.25);
+  filter: brightness(0.95);
+}
+
+/* Footer */
+.footer {
+  margin-top: 4px;
+  text-align: center;
+  color: #ffffff;
+  font-size: clamp(0.82rem, 3vw, 0.98rem);
+  font-weight: 600;
+  letter-spacing: 0.3px;
+  text-shadow: 0 1px 3px rgba(0,0,0,0.4);
+  -webkit-text-stroke: 0.3px rgba(0,0,0,0.15);
+}
+
+@media (max-width: 380px) {
+  .wrap { gap: 12px; }
+  .preview { padding: 12px; }
+}
+
+/* Tôn trọng người dùng giảm chuyển động */
+@media (prefers-reduced-motion: reduce) {
+  .leaf-layer { display: none; }
+}
