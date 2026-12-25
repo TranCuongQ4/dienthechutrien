@@ -292,8 +292,9 @@
   window.addEventListener('orientationchange', () => setTimeout(fitAll, 250));
 
   /* ============================================================
-     XUẤT PNG — VẼ CANVAS TRỰC TIẾP
-     Sửa: 2 cột dọc gần nhau (hệ số fontSize), logo canh giữa chữ
+     XUẤT PNG — ĐO CHỮ BẰNG CANVAS, TỰ CO + TỰ NỚI KHUNG
+     Mục tiêu: chữ LUÔN nằm trọn trong khung, không bị viền cắt.
+     Logo FontZin không bao giờ mất chữ "Zin".
      ============================================================ */
   async function exportPNG() {
     if (document.fonts && document.fonts.load) {
@@ -307,32 +308,20 @@
     await new Promise(r => requestAnimationFrame(r));
 
     const pRect = preview.getBoundingClientRect();
-    const W = Math.round(pRect.width);
-    const H = Math.round(pRect.height);
-    if (W < 10 || H < 10) {
-      alert('Khung xem trước chưa sẵn sàng. Vui lòng thử lại.');
-      return;
-    }
-
     const cs = getComputedStyle(preview);
     const padL = parseFloat(cs.paddingLeft) || 0;
     const padR = parseFloat(cs.paddingRight) || 0;
     const padT = parseFloat(cs.paddingTop) || 0;
     const padB = parseFloat(cs.paddingBottom) || 0;
-    const innerW = W - padL - padR;
-    const innerH = H - padT - padB;
 
-    const DPR = 2;
-    const canvas = document.createElement('canvas');
-    canvas.width = W * DPR;
-    canvas.height = H * DPR;
-    const ctx = canvas.getContext('2d');
-    ctx.scale(DPR, DPR);
+    const baseW = Math.max(200, Math.round(pRect.width));
+    const baseH = Math.max(200, Math.round(pRect.height));
 
     const text1 = (inp1.value || '').trim();
     const text2 = (inp2.value || '').trim();
+    const isNgang = currentDir === 'ngang';
 
-    // Lấy cỡ font thực tế từ web
+    // Cỡ font gốc (cùng hệ số với web)
     const renderedFont1 = parseFloat(getComputedStyle(line1).fontSize) || 0;
     const renderedFont2 = parseFloat(getComputedStyle(line2).fontSize) || 0;
     let fontSize;
@@ -343,16 +332,124 @@
     } else if (renderedFont2 > 0) {
       fontSize = renderedFont2;
     } else {
-      fontSize = currentDir === 'ngang' ? 80 : 50;
+      fontSize = isNgang ? 80 : 50;
     }
     if (!isFinite(fontSize) || fontSize < FONT_MIN) fontSize = FONT_MIN;
+
+    // ---- Đo chữ trực tiếp bằng canvas ----
+    const probeCanvas = document.createElement('canvas');
+    const pctx = probeCanvas.getContext('2d');
+
+    function measureHoriz(text, fs) {
+      if (!text) return { w: 0, h: 0 };
+      pctx.font = `normal ${fs}px "DienThe", "Noto Serif", serif`;
+      const m = pctx.measureText(text);
+      const w = Math.max(
+        m.width,
+        (m.actualBoundingBoxLeft || 0) + (m.actualBoundingBoxRight || 0)
+      );
+      const h = Math.max(
+        (m.actualBoundingBoxAscent || 0) + (m.actualBoundingBoxDescent || 0),
+        fs * 1.15
+      );
+      return { w, h };
+    }
+
+    function measureVert(text, fs) {
+      if (!text) return { w: 0, h: 0 };
+      const words = text.split(/\s+/).filter(Boolean);
+      pctx.font = `normal ${fs}px "DienThe", "Noto Serif", serif`;
+      let maxW = 0;
+      for (const w of words) {
+        const m = pctx.measureText(w);
+        maxW = Math.max(
+          maxW, m.width,
+          (m.actualBoundingBoxLeft || 0) + (m.actualBoundingBoxRight || 0)
+        );
+      }
+      const lineH = fs * 1.15;
+      return { w: maxW, h: words.length * lineH };
+    }
+
+    // ---- Vùng an toàn + vùng dành cho logo ----
+    const SAFE_PAD = Math.max(16, Math.round(Math.min(baseW, baseH) * 0.04));
+    let logoSize = Math.max(48, Math.round(baseW * 0.075));
+    const logoMargin = Math.max(10, Math.round(baseW * 0.02));
+    let logoTextSize = Math.max(12, Math.round(logoSize * 0.24));
+    const textGap = Math.max(4, Math.round(logoSize * 0.08));
+    const logoReserveH = Math.round(logoSize * 1.2 + textGap + logoTextSize + logoMargin);
+
+    let W = baseW;
+    let H = baseH;
+
+    function computeAvail(w, h) {
+      const innerW = w - padL - padR - SAFE_PAD * 2;
+      const innerH = h - padT - padB - SAFE_PAD * 2 - logoReserveH;
+      return {
+        innerW: Math.max(40, innerW),
+        innerH: Math.max(40, innerH)
+      };
+    }
+
+    function computeScale(availW, availH) {
+      let maxW, maxH;
+      if (isNgang) {
+        maxW = availW;
+        maxH = Math.max(20, (availH - LINE_GAP) / 2);
+      } else {
+        const colGap = Math.max(16, Math.round(fontSize * 1.8));
+        maxW = Math.max(20, (availW - colGap) / 2);
+        maxH = availH;
+      }
+
+      const s1 = isNgang ? measureHoriz(text1, fontSize) : measureVert(text1, fontSize);
+      const s2 = isNgang ? measureHoriz(text2, fontSize) : measureVert(text2, fontSize);
+
+      const r1 = (s1.w > 0 && s1.h > 0) ? Math.min(maxW / s1.w, maxH / s1.h) : Infinity;
+      const r2 = (s2.w > 0 && s2.h > 0) ? Math.min(maxW / s2.w, maxH / s2.h) : Infinity;
+      let ratio = Math.min(r1, r2);
+      if (!isFinite(ratio) || ratio <= 0) ratio = 1;
+      return { ratio, s1, s2 };
+    }
+
+    let avail = computeAvail(W, H);
+    let { ratio, s1, s2 } = computeScale(avail.innerW, avail.innerH);
+
+    // Nếu chữ quá to → nới khung PNG thay vì cắt chữ
+    if (ratio < 1) {
+      const needW = isNgang
+        ? Math.max(s1.w, s2.w) * 1.02
+        : (Math.max(s1.w, s2.w) * 2 + Math.max(16, Math.round(fontSize * 1.8))) * 1.02;
+      const needH = isNgang
+        ? (Math.max(s1.h, s2.h) * 2 + LINE_GAP) * 1.02
+        : Math.max(s1.h, s2.h) * 1.02;
+
+      W = Math.max(W, Math.ceil(needW + padL + padR + SAFE_PAD * 2));
+      H = Math.max(H, Math.ceil(needH + padT + padB + SAFE_PAD * 2 + logoReserveH));
+
+      avail = computeAvail(W, H);
+      ({ ratio, s1, s2 } = computeScale(avail.innerW, avail.innerH));
+    }
+
+    let finalFont = fontSize * ratio;
+    if (!isFinite(finalFont) || finalFont < FONT_MIN) finalFont = FONT_MIN;
+
+    const DPR = 2;
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(W * DPR);
+    canvas.height = Math.round(H * DPR);
+    const ctx = canvas.getContext('2d');
+    ctx.scale(DPR, DPR);
 
     ctx.fillStyle = '#000';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.font = `normal ${fontSize}px "DienThe", "Noto Serif", serif`;
+    ctx.font = `normal ${finalFont}px "DienThe", "Noto Serif", serif`;
 
-    const isNgang = currentDir === 'ngang';
+    const textAreaW = W - padL - padR - SAFE_PAD * 2;
+    const textAreaH = H - padT - padB - SAFE_PAD * 2 - logoReserveH;
+    const textAreaX = padL + SAFE_PAD;
+    const textAreaY = padT + SAFE_PAD;
 
     const drawHoriz = (text, cx, cy) => {
       if (!text) return;
@@ -371,41 +468,61 @@
     };
 
     if (isNgang) {
-      const lineH = fontSize * 1.15;
-      const totalH = lineH * 2 + LINE_GAP;
-      const startY = padT + (innerH - totalH) / 2 + lineH / 2;
-      const cx = padL + innerW / 2;
+      const lineH = finalFont * 1.15;
+      const m1 = measureHoriz(text1, finalFont);
+      const m2 = measureHoriz(text2, finalFont);
+      const h1 = Math.max(m1.h, lineH);
+      const h2 = Math.max(m2.h, lineH);
+      const totalH = h1 + h2 + LINE_GAP;
+      const startY = textAreaY + (textAreaH - totalH) / 2;
+      const cx = textAreaX + textAreaW / 2;
 
-      drawHoriz(text1, cx, startY);
-      drawHoriz(text2, cx, startY + lineH + LINE_GAP);
+      drawHoriz(text1, cx, startY + h1 / 2);
+      drawHoriz(text2, cx, startY + h1 + LINE_GAP + h2 / 2);
     } else {
-            /* 2 CỘT DỌC — canh từ tâm ảnh ra 2 bên, colGap là khoảng cách thật giữa 2 cột */
-      const VERT_COL_GAP_FACTOR = 1.8;
-      const colGap = Math.max(16, Math.round(fontSize * VERT_COL_GAP_FACTOR));
-
-      const centerX = padL + innerW / 2;
+      const colGap = Math.max(16, Math.round(finalFont * 1.8));
+      const centerX = textAreaX + textAreaW / 2;
       const cx1 = centerX - colGap / 2;
       const cx2 = centerX + colGap / 2;
 
       const words1 = text1.split(/\s+/).filter(Boolean);
       const words2 = text2.split(/\s+/).filter(Boolean);
-      const lineH = fontSize * 1.15;
+      const lineH = finalFont * 1.15;
       const h1 = words1.length * lineH;
       const h2 = words2.length * lineH;
 
-      drawVert(text1, cx1, padT + (innerH - h1) / 2, lineH);
-      drawVert(text2, cx2, padT + (innerH - h2) / 2, lineH);
+      drawVert(text1, cx1, textAreaY + (textAreaH - h1) / 2, lineH);
+      drawVert(text2, cx2, textAreaY + (textAreaH - h2) / 2, lineH);
     }
 
-    /* ---------- Logo FontZin ở trên, chữ "Nguồn FontZin" căn giữa dưới logo ---------- */
-    const logoSize = Math.max(48, Math.round(W * 0.075));
-    const logoMargin = Math.max(10, Math.round(W * 0.02));
-    const logoTextSize = Math.max(12, Math.round(logoSize * 0.24));
-    const textGap = Math.max(4, Math.round(logoSize * 0.08));
+    /* ---------- Logo FontZin ở góc dưới phải — không bao giờ mất chữ "Zin" ---------- */
+    const logoLabel = 'Nguồn FontZin';
+    const maxLabelW = Math.max(60, W - logoMargin * 2); // bề rộng tối đa cho phép
+
+    // Đo bề rộng chữ với cỡ hiện tại; nếu vượt quá vùng cho phép → thu nhỏ cỡ chữ
+    ctx.font = `600 ${logoTextSize}px "Noto Serif", serif`;
+    let labelW = ctx.measureText(logoLabel).width;
+    if (labelW > maxLabelW) {
+      const scale = maxLabelW / labelW;
+      logoTextSize = Math.max(10, Math.floor(logoTextSize * scale));
+      ctx.font = `600 ${logoTextSize}px "Noto Serif", serif`;
+      labelW = ctx.measureText(logoLabel).width;
+    }
     const textFont = `600 ${logoTextSize}px "Noto Serif", serif`;
 
-    // Tâm ngang của khối logo (để canh giữa chữ bên dưới)
-    const logoCenterX = W - logoMargin - logoSize / 2;
+    // Vị trí logo (góc dưới phải)
+    const lx = W - logoMargin - logoSize;
+    const logoCenterX = lx + logoSize / 2;
+
+    // Canh chữ: ưu tiên giữa logo, nhưng không vượt mép phải/trái
+    let labelX = logoCenterX;
+    const maxRight = W - logoMargin;
+    if (labelX + labelW / 2 > maxRight) {
+      labelX = maxRight - labelW / 2;
+    }
+    if (labelX - labelW / 2 < logoMargin) {
+      labelX = logoMargin + labelW / 2;
+    }
 
     try {
       const img = await loadImage('fontzin.webp');
@@ -414,24 +531,21 @@
 
       const blockH = logoDrawH + textGap + logoTextSize;
       const topY = H - logoMargin - blockH;
-      const lx = W - logoMargin - logoSize;
 
       ctx.drawImage(img, lx, topY, logoSize, logoDrawH);
 
-      // Chữ căn giữa theo tâm logo, nằm dưới logo
       ctx.font = textFont;
       ctx.fillStyle = '#000';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'bottom';
-      ctx.fillText('Nguồn FontZin', logoCenterX, H - logoMargin);
+      ctx.fillText(logoLabel, labelX, H - logoMargin);
     } catch (e) {
       console.warn('Không vẽ được logo FontZin:', e);
-      // Fallback: chỉ vẽ chữ, canh giữa theo vị trí tâm logo
       ctx.font = textFont;
       ctx.fillStyle = '#000';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'bottom';
-      ctx.fillText('Nguồn FontZin', logoCenterX, H - logoMargin);
+      ctx.fillText(logoLabel, labelX, H - logoMargin);
     }
 
     try {
@@ -442,7 +556,7 @@
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
-      showToast('Đã xuất PNG (đúng kích thước khung).');
+      showToast('Đã xuất PNG (chữ nằm trọn trong khung).');
     } catch (err) {
       console.error(err);
       alert('Xuất ảnh thất bại: ' + err.message);

@@ -26,7 +26,7 @@ body {
   user-select: text;
 }
 
-/* Nền ảnh sonthuy.jpeg phủ full, cố định không cuộn */
+/* Nền ảnh sonthuy.jpg phủ full, cố định không cuộn */
 body::before {
   content: "";
   position: fixed;
@@ -35,7 +35,7 @@ body::before {
   width: 100vw;
   height: 100vh;
   height: 100dvh;
-  background-image: url('sonthuy.jpeg');
+  background-image: url('sonthuy.jpg');
   background-size: cover;
   background-position: center center;
   background-repeat: no-repeat;
